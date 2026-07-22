@@ -1,0 +1,34 @@
+{
+  "taxpayer": {
+    "firstName": "Renata",
+    "middleName": "Ann",
+    "lastName": "Kowalczyk",
+    "dateOfBirth": "1985-04-12",
+    "ssn": "512-34-7890"
+  },
+  "address": {
+    "street": "4417 Birchwood Lane",
+    "city": "Asheville",
+    "state": "NC",
+    "zip": "28806"
+  },
+  "filing": {
+    "filingStatus": "single",
+    "taxYear": 2024
+  },
+  "income": {
+    "wages": 68450.32,
+    "interest": 214.87,
+    "dividends": 0
+  },
+  "refund": {
+    "amount": 1342.00
+  },
+  "banking": {
+    "routingNumber": "053101121",
+    "accountNumber": "9004471285"
+  },
+  "metadata": {
+    "watermarkAssetPath": "assets/draft-watermark.png"
+  }
+}

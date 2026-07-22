@@ -1,0 +1,511 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://instead.com/schemas/form-annotation/v1.0.0/form-annotation.schema.json",
+  "title": "FormAnnotation",
+  "description": "Specification for annotating fields on a U.S. tax form PDF, describing how values from a taxpayer dataset are located, resolved, transformed, formatted, and positioned for rendering. This schema is consumed by a generic rendering engine; adding support for a new IRS form requires only a new document conforming to this schema, not a change to renderer code.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "metadata", "pages"],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "description": "Version of this annotation schema the document conforms to, using semantic versioning. Allows the renderer to detect and handle schema evolution.",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "examples": ["1.0.0"]
+    },
+    "metadata": { "$ref": "#/$defs/Metadata" },
+    "defaults": { "$ref": "#/$defs/Defaults" },
+    "pages": {
+      "type": "array",
+      "description": "Ordered list of pages that make up the form.",
+      "items": { "$ref": "#/$defs/Page" },
+      "minItems": 1
+    }
+  },
+
+  "$defs": {
+
+    "Metadata": {
+      "type": "object",
+      "title": "Metadata",
+      "description": "Identifying information for the annotated form. Contains no audit information (e.g. author, timestamps) — that is the responsibility of the surrounding storage/versioning system, not the annotation content.",
+      "additionalProperties": false,
+      "required": ["formId", "formName", "taxYear", "revision"],
+      "properties": {
+        "formId": {
+          "type": "string",
+          "description": "Canonical identifier for the form, typically the IRS form number.",
+          "examples": ["1040", "1040-SR", "W-2"]
+        },
+        "formName": {
+          "type": "string",
+          "description": "Human-readable name of the form.",
+          "examples": ["U.S. Individual Income Tax Return"]
+        },
+        "taxYear": {
+          "type": "integer",
+          "description": "Tax year the form version applies to.",
+          "minimum": 1913
+        },
+        "revision": {
+          "type": "string",
+          "description": "Revision identifier for this specific version of the form as published by the issuing agency (e.g. an IRS revision date or internal annotation revision).",
+          "examples": ["2024r1", "Rev. 2024"]
+        },
+        "description": {
+          "type": "string",
+          "description": "Free-text notes about this annotation file, for human maintainers. Ignored by the renderer."
+        }
+      }
+    },
+
+    "Defaults": {
+      "type": "object",
+      "title": "Defaults",
+      "description": "Reusable rendering defaults applied to fields that do not explicitly override them, to avoid repeating the same formatting and fallback configuration across hundreds of fields. Defaults never contain positional, binding-source, or validation information — those are always field-specific.",
+      "additionalProperties": false,
+      "properties": {
+        "formatting": { "$ref": "#/$defs/Formatting" },
+        "fallback": { "$ref": "#/$defs/FallbackValue" }
+      }
+    },
+
+    "Page": {
+      "type": "object",
+      "title": "Page",
+      "description": "A single page of the form and the fields located on it. Coordinates within a page's fields are relative to that page only.",
+      "additionalProperties": false,
+      "required": ["pageNumber", "dimensions", "fields"],
+      "properties": {
+        "pageNumber": {
+          "type": "integer",
+          "description": "1-indexed page number within the form.",
+          "minimum": 1
+        },
+        "dimensions": { "$ref": "#/$defs/Dimensions" },
+        "fields": {
+          "type": "array",
+          "description": "Fields located on this page.",
+          "items": { "$ref": "#/$defs/Field" },
+          "minItems": 0
+        }
+      }
+    },
+
+    "Dimensions": {
+      "type": "object",
+      "title": "Dimensions",
+      "description": "Physical size of a page, used to validate and interpret field coordinates.",
+      "additionalProperties": false,
+      "required": ["width", "height"],
+      "properties": {
+        "width": {
+          "type": "number",
+          "description": "Page width, in the unit specified by `unit`.",
+          "exclusiveMinimum": 0
+        },
+        "height": {
+          "type": "number",
+          "description": "Page height, in the unit specified by `unit`.",
+          "exclusiveMinimum": 0
+        },
+        "unit": {
+          "type": "string",
+          "description": "Unit of measurement for width, height, and all field bounding boxes on this page.",
+          "enum": ["pt", "in", "mm"],
+          "default": "pt"
+        }
+      }
+    },
+
+    "Field": {
+      "type": "object",
+      "title": "Field",
+      "description": "A single annotated box on the form: what data fills it, how that data is transformed and formatted, where it is drawn, and under what conditions it is drawn.",
+      "additionalProperties": false,
+      "required": ["id", "label", "type", "binding", "position"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for this field within the form annotation. Used for referencing and debugging.",
+          "pattern": "^[A-Za-z0-9_.-]+$"
+        },
+        "label": {
+          "type": "string",
+          "description": "Short human-readable name for the field."
+        },
+        "description": {
+          "type": "string",
+          "description": "Longer human-readable explanation of what this field represents. Ignored by the renderer; exists to aid maintainers."
+        },
+        "formReference": {
+          "type": "string",
+          "description": "Reference to the field's location on the official form (e.g. line number/letter), for human cross-referencing. Ignored by the renderer.",
+          "examples": ["Line 1a", "Box 12b"]
+        },
+        "type": { "$ref": "#/$defs/FieldType" },
+        "binding": { "$ref": "#/$defs/Binding" },
+        "position": { "$ref": "#/$defs/Position" },
+        "validation": { "$ref": "#/$defs/Validation" },
+        "visibility": { "$ref": "#/$defs/Visibility" }
+      }
+    },
+
+    "FieldType": {
+      "type": "string",
+      "title": "FieldType",
+      "description": "The kind of content a field renders. Currency is not a field type — a currency value is a NUMBER field with currency formatting applied via `binding.formatting`.",
+      "enum": [
+        "TEXT",
+        "NUMBER",
+        "DATE",
+        "CHECKBOX",
+        "RADIO",
+        "IMAGE",
+        "SIGNATURE",
+        "BARCODE",
+        "QR_CODE"
+      ]
+    },
+
+    "Binding": {
+      "type": "object",
+      "title": "Binding",
+      "description": "Describes the complete lifecycle of producing a field's final render value: where the raw value comes from, how the source is interpreted, what transformations are applied in sequence, how the result is formatted for display, and what to use if resolution fails.",
+      "additionalProperties": false,
+      "required": ["source"],
+      "properties": {
+        "source": {
+          "type": "string",
+          "description": "Path to the value within the taxpayer dataset, expressed in the syntax defined by `resolver`. When `resolver.type` is JSONPath, this is a standard JSONPath expression.",
+          "minLength": 1,
+          "examples": ["$.taxpayer.identity.firstName", "$.taxpayer.income.wages[0].amount"]
+        },
+        "resolver": { "$ref": "#/$defs/Resolver" },
+        "transformations": {
+          "type": "array",
+          "description": "Ordered pipeline of lightweight presentation transformations applied to the resolved value, executed in array order. This is not a general-purpose expression language: no loops, no user-defined functions, and no tax calculations or other business logic belong here.",
+          "items": { "$ref": "#/$defs/Transformation" },
+          "default": []
+        },
+        "formatting": { "$ref": "#/$defs/Formatting" },
+        "fallback": { "$ref": "#/$defs/FallbackValue" }
+      }
+    },
+
+    "Resolver": {
+      "type": "object",
+      "title": "Resolver",
+      "description": "Explains how `binding.source` should be interpreted against the taxpayer dataset. Structured as an object (rather than a bare string) so future resolver types can carry type-specific configuration without changing the shape of Binding.",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "description": "The interpretation strategy for `binding.source`. Only JSONPath is currently implemented; other values are reserved for future resolver implementations.",
+          "enum": ["JSONPath", "XML", "SQL", "API"],
+          "default": "JSONPath"
+        },
+        "options": {
+          "type": "object",
+          "description": "Resolver-type-specific configuration. Unused by the JSONPath resolver; reserved for future resolver types (e.g. connection details for a SQL or API resolver).",
+          "additionalProperties": true,
+          "default": {}
+        }
+      },
+      "default": { "type": "JSONPath" }
+    },
+
+    "TransformationType": {
+      "type": "string",
+      "title": "TransformationType",
+      "enum": [
+        "trim",
+        "uppercase",
+        "lowercase",
+        "concat",
+        "substring",
+        "replace",
+        "round",
+        "ceil",
+        "floor",
+        "absolute",
+        "formatDate",
+        "formatCurrency",
+        "padLeft",
+        "padRight",
+        "coalesce"
+      ]
+    },
+
+    "Transformation": {
+      "type": "object",
+      "title": "Transformation",
+      "description": "A single step in a binding's transformation pipeline. `arguments` is validated against a shape specific to `type`.",
+      "required": ["type"],
+      "properties": {
+        "type": { "$ref": "#/$defs/TransformationType" },
+        "arguments": {
+          "type": "object",
+          "description": "Arguments for this transformation step. Shape depends on `type`; see per-type constraints."
+        }
+      },
+      "allOf": [
+        { "if": { "properties": { "type": { "const": "trim" } } },
+          "then": { "properties": { "arguments": {
+            "additionalProperties": false,
+            "properties": {
+              "characters": { "type": "string", "description": "Characters to trim; defaults to whitespace." }
+            }
+          } } } },
+        { "if": { "properties": { "type": { "const": "uppercase" } } },
+          "then": { "properties": { "arguments": { "additionalProperties": false, "properties": {} } } } },
+        { "if": { "properties": { "type": { "const": "lowercase" } } },
+          "then": { "properties": { "arguments": { "additionalProperties": false, "properties": {} } } } },
+        { "if": { "properties": { "type": { "const": "concat" } } },
+          "then": { "properties": { "arguments": {
+            "additionalProperties": false,
+            "required": ["values"],
+            "properties": {
+              "values": {
+                "type": "array",
+                "description": "Additional JSONPath sources or literal strings to append, in order.",
+                "items": { "type": "string" },
+                "minItems": 1
+              },
+              "separator": { "type": "string", "default": "" }
+            }
+          } } } },
+        { "if": { "properties": { "type": { "const": "substring" } } },
+          "then": { "properties": { "arguments": {
+            "additionalProperties": false,
+            "required": ["start"],
+            "properties": {
+              "start": { "type": "integer", "minimum": 0 },
+              "end": { "type": "integer", "minimum": 0 }
+            }
+          } } } },
+        { "if": { "properties": { "type": { "const": "replace" } } },
+          "then": { "properties": { "arguments": {
+            "additionalProperties": false,
+            "required": ["pattern", "replacement"],
+            "properties": {
+              "pattern": { "type": "string", "description": "Regular expression to match." },
+              "replacement": { "type": "string" }
+            }
+          } } } },
+        { "if": { "properties": { "type": { "const": "round" } } },
+          "then": { "properties": { "arguments": {
+            "additionalProperties": false,
+            "properties": {
+              "precision": { "type": "integer", "minimum": 0, "default": 0 }
+            }
+          } } } },
+        { "if": { "properties": { "type": { "const": "ceil" } } },
+          "then": { "properties": { "arguments": { "additionalProperties": false, "properties": {} } } } },
+        { "if": { "properties": { "type": { "const": "floor" } } },
+          "then": { "properties": { "arguments": { "additionalProperties": false, "properties": {} } } } },
+        { "if": { "properties": { "type": { "const": "absolute" } } },
+          "then": { "properties": { "arguments": { "additionalProperties": false, "properties": {} } } } },
+        { "if": { "properties": { "type": { "const": "formatDate" } } },
+          "then": { "properties": { "arguments": {
+            "additionalProperties": false,
+            "required": ["pattern"],
+            "properties": {
+              "pattern": { "type": "string", "description": "Output date pattern.", "examples": ["MM/DD/YYYY", "YYYY-MM-DD"] }
+            }
+          } } } },
+        { "if": { "properties": { "type": { "const": "formatCurrency" } } },
+          "then": { "properties": { "arguments": {
+            "additionalProperties": false,
+            "properties": {
+              "currencyCode": { "type": "string", "pattern": "^[A-Z]{3}$", "default": "USD" },
+              "decimalPlaces": { "type": "integer", "minimum": 0, "default": 2 },
+              "symbol": { "type": "string" }
+            }
+          } } } },
+        { "if": { "properties": { "type": { "const": "padLeft" } } },
+          "then": { "properties": { "arguments": {
+            "additionalProperties": false,
+            "required": ["length"],
+            "properties": {
+              "length": { "type": "integer", "minimum": 1 },
+              "character": { "type": "string", "minLength": 1, "maxLength": 1, "default": "0" }
+            }
+          } } } },
+        { "if": { "properties": { "type": { "const": "padRight" } } },
+          "then": { "properties": { "arguments": {
+            "additionalProperties": false,
+            "required": ["length"],
+            "properties": {
+              "length": { "type": "integer", "minimum": 1 },
+              "character": { "type": "string", "minLength": 1, "maxLength": 1, "default": " " }
+            }
+          } } } },
+        { "if": { "properties": { "type": { "const": "coalesce" } } },
+          "then": { "properties": { "arguments": {
+            "additionalProperties": false,
+            "required": ["value"],
+            "properties": {
+              "value": {
+                "description": "Value substituted when the pipeline's current value is null, undefined, or an empty string.",
+                "type": ["string", "number", "boolean", "null"]
+              }
+            }
+          } } } }
+      ]
+    },
+
+    "Formatting": {
+      "type": "object",
+      "title": "Formatting",
+      "description": "Describes how a resolved (and transformed) value should be displayed. Lives inside Binding because formatting produces the final display value — it is a data-lifecycle concern, not a rendering concern.",
+      "additionalProperties": false,
+      "properties": {
+        "numberFormat": { "$ref": "#/$defs/NumberFormat" },
+        "datePattern": {
+          "type": "string",
+          "description": "Display pattern applied when the field type is DATE and no explicit `formatDate` transformation is present.",
+          "examples": ["MM/DD/YYYY"]
+        },
+        "alignment": {
+          "type": "string",
+          "description": "Horizontal alignment of the rendered text within the field's bounding box.",
+          "enum": ["left", "center", "right"],
+          "default": "left"
+        },
+        "font": { "$ref": "#/$defs/Font" }
+      }
+    },
+
+    "NumberFormat": {
+      "type": "object",
+      "title": "NumberFormat",
+      "description": "Display formatting for numeric values, including currency.",
+      "additionalProperties": false,
+      "properties": {
+        "style": {
+          "type": "string",
+          "enum": ["decimal", "currency", "percent"],
+          "default": "decimal"
+        },
+        "currencyCode": {
+          "type": "string",
+          "description": "ISO 4217 currency code. Required in effect when `style` is `currency`.",
+          "pattern": "^[A-Z]{3}$",
+          "default": "USD"
+        },
+        "minimumFractionDigits": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 2
+        },
+        "maximumFractionDigits": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 2
+        },
+        "useGrouping": {
+          "type": "boolean",
+          "description": "Whether to include thousands separators.",
+          "default": true
+        }
+      }
+    },
+
+    "Font": {
+      "type": "object",
+      "title": "Font",
+      "description": "Font override for a field's rendered text.",
+      "additionalProperties": false,
+      "properties": {
+        "family": { "type": "string", "examples": ["Helvetica", "Courier"] },
+        "size": { "type": "number", "exclusiveMinimum": 0 },
+        "weight": { "type": "string", "enum": ["normal", "bold"], "default": "normal" },
+        "style": { "type": "string", "enum": ["normal", "italic"], "default": "normal" }
+      }
+    },
+
+    "FallbackValue": {
+      "description": "Value to render when the binding's source cannot be resolved to a usable value.",
+      "type": ["string", "number", "boolean", "null"],
+      "default": ""
+    },
+
+    "Position": {
+      "type": "object",
+      "title": "Position",
+      "description": "Describes only where the field's final render value is drawn on the page. Fully independent of Binding — position has no knowledge of data, formatting, or transformations.",
+      "additionalProperties": false,
+      "required": ["boundingBox"],
+      "properties": {
+        "boundingBox": { "$ref": "#/$defs/BoundingBox" },
+        "rotation": {
+          "type": "number",
+          "description": "Clockwise rotation of the rendered content, in degrees.",
+          "minimum": -360,
+          "maximum": 360,
+          "default": 0
+        }
+      }
+    },
+
+    "BoundingBox": {
+      "type": "object",
+      "title": "BoundingBox",
+      "description": "Axis-aligned box on the page, in the unit declared by the page's `dimensions.unit`, measured from the page's bottom-left origin.",
+      "additionalProperties": false,
+      "required": ["x", "y", "width", "height"],
+      "properties": {
+        "x": { "type": "number", "minimum": 0 },
+        "y": { "type": "number", "minimum": 0 },
+        "width": { "type": "number", "exclusiveMinimum": 0 },
+        "height": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+
+    "Validation": {
+      "type": "object",
+      "title": "Validation",
+      "description": "Structural/presentational validation of the rendered value (e.g. does it fit the expected shape of the box). This is not tax-rule validation.",
+      "additionalProperties": false,
+      "properties": {
+        "required": {
+          "type": "boolean",
+          "description": "Whether a non-fallback value must be resolvable for this field.",
+          "default": false
+        },
+        "pattern": {
+          "type": "string",
+          "description": "Regular expression the final rendered value must match."
+        },
+        "minLength": { "type": "integer", "minimum": 0 },
+        "maxLength": { "type": "integer", "minimum": 0 },
+        "minimum": {
+          "type": "number",
+          "description": "Minimum allowed value, applicable to NUMBER and DATE (as epoch/ordinal) field types."
+        },
+        "maximum": {
+          "type": "number",
+          "description": "Maximum allowed value, applicable to NUMBER and DATE (as epoch/ordinal) field types."
+        }
+      }
+    },
+
+    "Visibility": {
+      "type": "object",
+      "title": "Visibility",
+      "description": "Determines whether a field is rendered at all. Wrapped in an object (rather than a bare string) so future versions can add composition (e.g. multiple named conditions) without breaking the field shape.",
+      "additionalProperties": false,
+      "required": ["condition"],
+      "properties": {
+        "condition": {
+          "type": "string",
+          "description": "Lightweight boolean expression evaluated against the taxpayer dataset. Not a general-purpose scripting language.",
+          "minLength": 1,
+          "examples": ["salary > 0", "married == true"]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,415 @@
+{
+  "schemaVersion": "1.0.0",
+  "metadata": {
+    "formId": "1040",
+    "formName": "U.S. Individual Income Tax Return",
+    "taxYear": 2024,
+    "revision": "2024r1",
+    "description": "Reference annotation demonstrating core capabilities of the annotation specification."
+  },
+  "defaults": {
+    "formatting": {
+      "font": {
+        "family": "Helvetica",
+        "size": 10
+      }
+    },
+    "fallback": ""
+  },
+  "pages": [
+    {
+      "pageNumber": 1,
+      "dimensions": {
+        "width": 612,
+        "height": 792,
+        "unit": "pt"
+      },
+      "fields": [
+        {
+          "id": "taxpayer.firstName",
+          "label": "First Name",
+          "description": "Taxpayer's legal first name as it appears on the return.",
+          "formReference": "Line 1a",
+          "type": "TEXT",
+          "binding": {
+            "source": "$.taxpayer.firstName",
+            "resolver": {
+              "type": "JSONPath"
+            },
+            "transformations": [
+              {
+                "type": "trim"
+              }
+            ],
+            "fallback": ""
+          },
+          "position": {
+            "boundingBox": {
+              "x": 72,
+              "y": 700,
+              "width": 180,
+              "height": 16
+            }
+          },
+          "validation": {
+            "required": true,
+            "maxLength": 40
+          }
+        },
+        {
+          "id": "taxpayer.lastName",
+          "label": "Last Name",
+          "description": "Taxpayer's legal last name as it appears on the return.",
+          "formReference": "Line 1b",
+          "type": "TEXT",
+          "binding": {
+            "source": "$.taxpayer.lastName",
+            "resolver": {
+              "type": "JSONPath"
+            },
+            "transformations": [
+              {
+                "type": "trim"
+              },
+              {
+                "type": "uppercase"
+              }
+            ],
+            "fallback": ""
+          },
+          "position": {
+            "boundingBox": {
+              "x": 270,
+              "y": 700,
+              "width": 220,
+              "height": 16
+            }
+          },
+          "validation": {
+            "required": true,
+            "maxLength": 40
+          }
+        },
+        {
+          "id": "taxpayer.fullNameDisplay",
+          "label": "Full Name (Concatenated)",
+          "description": "Demonstrates concat transformation combining first, middle, and last names into a single display value.",
+          "formReference": "Signature block",
+          "type": "TEXT",
+          "binding": {
+            "source": "$.taxpayer.firstName",
+            "resolver": {
+              "type": "JSONPath"
+            },
+            "transformations": [
+              {
+                "type": "concat",
+                "arguments": {
+                  "values": [
+                    "$.taxpayer.middleName",
+                    "$.taxpayer.lastName"
+                  ],
+                  "separator": " "
+                }
+              }
+            ],
+            "fallback": ""
+          },
+          "position": {
+            "boundingBox": {
+              "x": 72,
+              "y": 120,
+              "width": 320,
+              "height": 16
+            }
+          }
+        },
+        {
+          "id": "taxpayer.ssn",
+          "label": "Social Security Number",
+          "description": "Taxpayer's SSN, validated against the standard XXX-XX-XXXX pattern.",
+          "formReference": "Line 1c",
+          "type": "TEXT",
+          "binding": {
+            "source": "$.taxpayer.ssn",
+            "resolver": {
+              "type": "JSONPath"
+            },
+            "fallback": ""
+          },
+          "position": {
+            "boundingBox": {
+              "x": 400,
+              "y": 700,
+              "width": 140,
+              "height": 16
+            }
+          },
+          "validation": {
+            "required": true,
+            "pattern": "^\\d{3}-\\d{2}-\\d{4}$"
+          }
+        },
+        {
+          "id": "taxpayer.dateOfBirth",
+          "label": "Date of Birth",
+          "description": "Taxpayer's date of birth, reformatted from ISO 8601 to MM/DD/YYYY for display.",
+          "formReference": "Line 2",
+          "type": "DATE",
+          "binding": {
+            "source": "$.taxpayer.dateOfBirth",
+            "resolver": {
+              "type": "JSONPath"
+            },
+            "transformations": [
+              {
+                "type": "formatDate",
+                "arguments": {
+                  "pattern": "MM/DD/YYYY"
+                }
+              }
+            ],
+            "fallback": "N/A"
+          },
+          "position": {
+            "boundingBox": {
+              "x": 72,
+              "y": 670,
+              "width": 120,
+              "height": 16
+            }
+          },
+          "validation": {
+            "required": true
+          }
+        },
+        {
+          "id": "filing.filingStatus.single",
+          "label": "Filing Status - Single",
+          "description": "Checkbox indicating single filing status. Bound value is the filing status string; the renderer's CHECKBOX handler treats a truthy resolved value bound directly to the discriminant field as checked.",
+          "formReference": "Filing Status, box 1",
+          "type": "CHECKBOX",
+          "binding": {
+            "source": "$.filing.filingStatus",
+            "resolver": {
+              "type": "JSONPath"
+            },
+            "fallback": ""
+          },
+          "position": {
+            "boundingBox": {
+              "x": 72,
+              "y": 640,
+              "width": 12,
+              "height": 12
+            }
+          },
+          "visibility": {
+            "condition": "filing.filingStatus == 'single'"
+          }
+        },
+        {
+          "id": "income.wages",
+          "label": "Wages, Salaries, Tips",
+          "description": "Total wages from Form W-2, box 1, formatted as currency.",
+          "formReference": "Line 1z",
+          "type": "NUMBER",
+          "binding": {
+            "source": "$.income.wages",
+            "resolver": {
+              "type": "JSONPath"
+            },
+            "transformations": [
+              {
+                "type": "round",
+                "arguments": {
+                  "precision": 2
+                }
+              }
+            ],
+            "formatting": {
+              "numberFormat": {
+                "style": "currency",
+                "currencyCode": "USD",
+                "minimumFractionDigits": 2,
+                "maximumFractionDigits": 2
+              },
+              "alignment": "right"
+            },
+            "fallback": 0
+          },
+          "position": {
+            "boundingBox": {
+              "x": 460,
+              "y": 610,
+              "width": 90,
+              "height": 16
+            }
+          },
+          "validation": {
+            "required": true,
+            "minimum": 0,
+            "maximum": 99999999.99
+          }
+        },
+        {
+          "id": "income.interest",
+          "label": "Taxable Interest",
+          "description": "Taxable interest income, formatted as currency. Demonstrates a sibling numeric field with an independent fallback.",
+          "formReference": "Line 2b",
+          "type": "NUMBER",
+          "binding": {
+            "source": "$.income.interest",
+            "resolver": {
+              "type": "JSONPath"
+            },
+            "formatting": {
+              "numberFormat": {
+                "style": "currency",
+                "currencyCode": "USD"
+              },
+              "alignment": "right"
+            },
+            "fallback": 0
+          },
+          "position": {
+            "boundingBox": {
+              "x": 460,
+              "y": 585,
+              "width": 90,
+              "height": 16
+            }
+          },
+          "validation": {
+            "minimum": 0
+          }
+        },
+        {
+          "id": "refund.amount",
+          "label": "Refund Amount",
+          "description": "Refund owed to the taxpayer. Only rendered when the refund amount is greater than zero.",
+          "formReference": "Line 34",
+          "type": "NUMBER",
+          "binding": {
+            "source": "$.refund.amount",
+            "resolver": {
+              "type": "JSONPath"
+            },
+            "formatting": {
+              "numberFormat": {
+                "style": "currency",
+                "currencyCode": "USD"
+              },
+              "alignment": "right",
+              "font": {
+                "family": "Helvetica",
+                "size": 11,
+                "weight": "bold"
+              }
+            },
+            "fallback": 0
+          },
+          "position": {
+            "boundingBox": {
+              "x": 460,
+              "y": 200,
+              "width": 90,
+              "height": 18
+            }
+          },
+          "visibility": {
+            "condition": "refund.amount > 0"
+          },
+          "validation": {
+            "minimum": 0
+          }
+        },
+        {
+          "id": "banking.accountNumberMasked",
+          "label": "Bank Account Number (Masked)",
+          "description": "Direct deposit account number, right-padded for fixed-width box alignment. Demonstrates padLeft/padRight-style formatting transformations.",
+          "formReference": "Line 35b, Account Number",
+          "type": "TEXT",
+          "binding": {
+            "source": "$.banking.accountNumber",
+            "resolver": {
+              "type": "JSONPath"
+            },
+            "transformations": [
+              {
+                "type": "padLeft",
+                "arguments": {
+                  "length": 12,
+                  "character": "0"
+                }
+              }
+            ],
+            "fallback": ""
+          },
+          "position": {
+            "boundingBox": {
+              "x": 72,
+              "y": 170,
+              "width": 160,
+              "height": 16
+            }
+          },
+          "validation": {
+            "pattern": "^[0-9]{1,17}$"
+          }
+        },
+        {
+          "id": "form.watermark",
+          "label": "Draft Watermark",
+          "description": "Static image element demonstrating an IMAGE field type with a rotated bounding box.",
+          "formReference": "N/A - decorative",
+          "type": "IMAGE",
+          "binding": {
+            "source": "$.metadata.watermarkAssetPath",
+            "resolver": {
+              "type": "JSONPath"
+            },
+            "fallback": ""
+          },
+          "position": {
+            "boundingBox": {
+              "x": 180,
+              "y": 380,
+              "width": 260,
+              "height": 80
+            },
+            "rotation": 45
+          }
+        },
+        {
+          "id": "filing.taxYearDisplay",
+          "label": "Tax Year",
+          "description": "Tax year for the return, demonstrating a simple top-level JSONPath binding with no transformations.",
+          "formReference": "Header",
+          "type": "NUMBER",
+          "binding": {
+            "source": "$.filing.taxYear",
+            "resolver": {
+              "type": "JSONPath"
+            },
+            "fallback": 0
+          },
+          "position": {
+            "boundingBox": {
+              "x": 260,
+              "y": 760,
+              "width": 60,
+              "height": 16
+            },
+            "rotation": 0
+          },
+          "validation": {
+            "required": true,
+            "minimum": 2000,
+            "maximum": 2100
+          }
+        }
+      ]
+    }
+  ]
+}
