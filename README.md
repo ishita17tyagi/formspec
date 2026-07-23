@@ -115,8 +115,7 @@ flowchart LR
 │   ├── sample-taxpayer-data.json   # Representative nested taxpayer dataset
 │   └── sample-annotation.json      # Reference annotation demonstrating the schema's capabilities
 ├── docs/
-│   └── renderer.md            # Architectural guide for implementing a renderer
-└── assets/                    # Supporting diagrams and preview images
+    └── renderer.md            # Architectural guide for implementing a renderer
 ```
 
 `annotation-schema.json` is the source of truth. `models.go` and any future language bindings are derived from it and must stay in sync.
